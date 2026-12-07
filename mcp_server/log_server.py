@@ -7,6 +7,7 @@ from datetime import datetime
 mcp = MCPServer("anjee-oncall-logs")
 
 ROOT = Path(__file__).resolve().parent.parent
+CODE_DIR = ROOT / "shop_app"
 LOG_FILE = ROOT / "logs" / "app.log"
 
 
@@ -58,6 +59,19 @@ def post_slack_message(channel: str, message: str) -> str:
     # FAKE: a real version would call the Slack API here
     return f"Message in Slack {channel} at {time_now}: {message}"
 
+
+@mcp.tool()
+def read_code_file(path: str) -> str:
+    """___ clear description, with an example path ___"""
+    full = (ROOT / path).resolve()
+    if CODE_DIR not in full.parents or not full.is_file():
+        return f"Not allowed: {path}"
+    lines = full.read_text().splitlines()
+    numbered = []
+    for n, line in enumerate(lines, start=1):
+        numbered.append(f"{n}| {line}")
+
+    return "\n".join(numbered)
 
 if __name__ == "__main__":
     mcp.run()
