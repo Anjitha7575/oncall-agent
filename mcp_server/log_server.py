@@ -1,0 +1,63 @@
+from pathlib import Path
+from mcp.server.mcpserver import MCPServer
+import os
+import random
+from datetime import datetime
+
+mcp = MCPServer("anjee-oncall-logs")
+
+ROOT = Path(__file__).resolve().parent.parent
+LOG_FILE = ROOT / "logs" / "app.log"
+
+
+def _read_log_lines() -> list[str]:
+    return LOG_FILE.read_text().splitlines()
+
+
+@mcp.tool()
+def get_errors(limit: int = 5) -> str:
+    """Return the most recent ERROR entries from the app log, each with its traceback. Use this first when investigating an alert."""
+    errors = []
+    temp = None
+    for log in _read_log_lines():
+        if "ERROR" in log:
+            temp = [log]
+            errors.append(temp)
+        elif temp is not None and (log.startswith(" ") or "Error" in log):
+            temp.append(log)
+        else:
+            temp = None
+    if not errors:
+        return "No errors found."
+    errors = errors[-limit:]          # keep only the last `limit` errors
+    return "\n\n".join("\n".join(block) for block in errors)
+
+
+@mcp.tool()
+def search_logs(text: str) -> str:
+    """Return every log line that contains the given text (case-insensitive). Example: search_logs("req=nl33")"""
+    output = [log for log in _read_log_lines() if text.lower() in log.lower()]
+    return "\n".join(output) if output else f"No log lines contain '{text}'."
+
+
+@mcp.tool()
+def create_jira_ticket(summary: str, details: str) -> str:
+    """Create a Jira ticket for a bug. summary = one-line title, details = error text or traceback. Returns the new ticket id."""
+    api_key = os.environ.get("JIRA_API_KEY", "fake-key")   # real key would come from the environment
+    if not api_key:
+        return "Error: JIRA_API_KEY is not set."
+    ticket_id = f"ONCALL-{random.randint(100, 999)}"
+    # FAKE: a real version would call the Jira API here using api_key
+    return f"JIRA ticket created: {ticket_id}"
+
+
+@mcp.tool()
+def post_slack_message(channel: str, message: str) -> str:
+    """Post a message to a Slack channel, e.g. channel="#oncall". Returns a confirmation."""
+    time_now = datetime.now().strftime("%I:%M %p")   # e.g. 01:45 PM
+    # FAKE: a real version would call the Slack API here
+    return f"Message in Slack {channel} at {time_now}: {message}"
+
+
+if __name__ == "__main__":
+    mcp.run()

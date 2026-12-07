@@ -1,0 +1,16 @@
+2026-12-06 16:31 INFO req=az33 POST /cart/total 200 12ms
+2026-12-06 16:45 INFO req=az13 POST /cart/total 200 10ms
+2026-12-06 17:00 ERROR req=nl33 POST /cart/total 500 12ms
+    File "shop_app/app.py", line 38, in cart_total
+        return {"total": apply_coupon(total, cart.coupon)}
+    File "shop_app/app.py", line 31, in apply_coupon
+        percent = COUPONS[coupon]
+KeyError: 'FAKE50'
+2026-12-06 17:31 INFO req=kk33 POST /cart/total 200 12ms
+2026-12-06 17:45 INFO req=zz13 POST /cart/total 200 10ms
+2026-12-06 17:48 ERROR req=rl33 POST /cart/total 500 12ms
+    File "shop_app/app.py", line 38, in cart_total
+        return {"total": apply_coupon(total, cart.coupon)}
+    File "shop_app/app.py", line 31, in apply_coupon
+        percent = COUPONS[coupon]
+KeyError: 'save10'
