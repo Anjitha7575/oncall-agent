@@ -3,6 +3,8 @@ from mcp.server.mcpserver import MCPServer
 import os
 import random
 from datetime import datetime
+import subprocess
+import sys
 
 mcp = MCPServer("anjee-oncall-logs")
 
@@ -72,6 +74,25 @@ def read_code_file(path: str) -> str:
         numbered.append(f"{n}| {line}")
 
     return "\n".join(numbered)
+
+@mcp.tool()
+def run_tests() -> str:
+    """Run the shop app's test suite (pytest) and return the result. Use this to check if the code works, before and after a fix."""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", "shop_app", "-q", "--tb=line"],
+            capture_output=True,   # keep the output, don't print it
+            text=True,             # output as a string, not bytes
+            cwd=ROOT,              # run from the project folder
+            timeout=60,            # stop if tests take longer than 60 seconds
+        )
+    except subprocess.TimeoutExpired:
+        return "FAILED: tests took longer than 60 seconds and were stopped."
+
+    status = "ALL TESTS PASSED" if result.returncode == 0 else "SOME TESTS FAILED"
+    output = (result.stdout + result.stderr).splitlines()
+    last_lines = "\n".join(output[-40:])   # only the last 40 lines, so the AI isn't flooded
+    return f"{status}\n\n{last_lines}"
 
 if __name__ == "__main__":
     mcp.run()
