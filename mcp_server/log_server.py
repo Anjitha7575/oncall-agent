@@ -141,18 +141,32 @@ def show_changes() -> str:
 
 
 @mcp.tool()
-def submit_fix_for_review(message: str) -> str:
-    """Commit the fix on the current branch so a human can review it. Only works if all tests pass."""
-    if _current_branch() == "main":
+def submit_fix_for_review(title: str, summary: str) -> str:
+    """Commit the fix, push the branch and open a GitHub pull request against main. Only works if all tests pass. Returns the PR link."""
+    branch = _current_branch()
+    if branch == "main":
         return "Not allowed: you are on main."
-    # Gate: tests must pass before anything is submitted
-    if not run_tests().startswith("ALL TESTS PASSED"):
+
+    # Gate: tests must pass first
+    test_result = run_tests()
+    if not test_result.startswith("ALL TESTS PASSED"):
         return "Blocked: tests are failing. Fix the code and run_tests again."
 
+    # 1. Commit and push the branch
     _git("add", "shop_app")
-    _git("commit", "-m", message)
-    return (f"Fix committed on {_current_branch()}. "
-            "A human must now review it with 'git diff main' and merge it. The agent never merges.")
+    _git("commit", "-m", title)
+    _git("push", "-u", "origin", branch)
 
+    # 2. Open the PR with the GitHub CLI
+    body = f"{summary}\n\n---\nTests:\n```\n{test_result}\n```\n_Opened by the on-call agent. A human must review and merge._"
+    pr = subprocess.run(
+        ["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body],
+        capture_output=True, text=True, cwd=ROOT,
+    )
+    if pr.returncode != 0:
+        return f"Committed and pushed, but the PR failed: {pr.stderr.strip()}"
+
+    return f"Pull request opened: {pr.stdout.strip()}\nA human must review and merge it. The agent never merges."
+    
 if __name__ == "__main__":
     mcp.run()
