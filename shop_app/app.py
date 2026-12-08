@@ -20,7 +20,9 @@ class Cart(BaseModel):
 def apply_coupons(total: float, coupon: str| None) -> float :
     if coupon is None:
         return total
-    percent = COUPONS[coupon]
+    percent = COUPONS.get(coupon)
+    if percent is None:
+        raise HTTPException(status_code=400, detail="Invalid coupon")
     return round(total * (100 - percent)/100, 2)
 
 @app.post("/cart/total")
