@@ -18,3 +18,7 @@ def test_valid_coupon():
 def test_unknown_coupon_gives_400():
     res = client.post("/cart/total", json={"items": ITEMS, "coupon": "FAKE50"})
     assert res.status_code == 400
+
+def test_small_case_coupon_gives_400():
+    res = client.post("/cart/total", json={"items": ITEMS, "coupon": "save10"})
+    assert res.status_code == 400

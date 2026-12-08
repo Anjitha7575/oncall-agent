@@ -94,5 +94,65 @@ def run_tests() -> str:
     last_lines = "\n".join(output[-40:])   # only the last 40 lines, so the AI isn't flooded
     return f"{status}\n\n{last_lines}"
 
+# ---------- Fixing tools (they change code, so they have safety rules) ----------
+
+def _git(*args: str) -> str:
+    """Run a git command in the project folder and return its output."""
+    result = subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
+    return (result.stdout + result.stderr).strip()
+
+
+def _current_branch() -> str:
+    return _git("branch", "--show-current")
+
+
+@mcp.tool()
+def create_fix_branch(name: str) -> str:
+    """Create a new git branch for a fix, e.g. name="coupon-crash". Always do this before changing any code."""
+    branch = f"fix/{name}"
+    _git("checkout", "-b", branch)
+    return f"Now on branch: {_current_branch()}"
+
+
+@mcp.tool()
+def write_code_file(path: str, new_content: str) -> str:
+    """Replace the full content of an existing shop app file, e.g. path="shop_app/app.py". Only works on a fix branch. Test files cannot be changed."""
+    full = (ROOT / path).resolve()
+
+    # Rule 1: only existing files inside shop_app/
+    if CODE_DIR not in full.parents or not full.is_file():
+        return f"Not allowed: {path}"
+    # Rule 2: never change the tests (the agent must fix the code, not the exam!)
+    if full.name.startswith("test_"):
+        return "Not allowed: test files cannot be changed."
+    # Rule 3: never change code on main
+    if _current_branch() == "main":
+        return "Not allowed: you are on main. Call create_fix_branch first."
+
+    full.write_text(new_content)
+    return f"Saved {path}. Now call run_tests to check the fix."
+
+
+@mcp.tool()
+def show_changes() -> str:
+    """Show what changed in the code on this branch (git diff)."""
+    diff = _git("diff")
+    return diff if diff else "No changes yet."
+
+
+@mcp.tool()
+def submit_fix_for_review(message: str) -> str:
+    """Commit the fix on the current branch so a human can review it. Only works if all tests pass."""
+    if _current_branch() == "main":
+        return "Not allowed: you are on main."
+    # Gate: tests must pass before anything is submitted
+    if not run_tests().startswith("ALL TESTS PASSED"):
+        return "Blocked: tests are failing. Fix the code and run_tests again."
+
+    _git("add", "shop_app")
+    _git("commit", "-m", message)
+    return (f"Fix committed on {_current_branch()}. "
+            "A human must now review it with 'git diff main' and merge it. The agent never merges.")
+
 if __name__ == "__main__":
     mcp.run()
